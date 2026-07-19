@@ -5,6 +5,11 @@ import { db } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
 import { encryptSecret } from "@/lib/crypto";
+import {
+  parseCustomModels,
+  rememberCustomModel,
+  serializeCustomModels,
+} from "@/lib/custom-models";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -48,12 +53,21 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Config not found." }, { status: 404 });
   }
 
+  const customModels = serializeCustomModels(
+    rememberCustomModel(
+      provider,
+      body?.customModels ?? existing.customModels,
+      model
+    )
+  );
+
   const [updated] = await db
     .update(openaiConfigs)
     .set({
       name,
       provider,
       model,
+      customModels,
       baseUrl: baseUrl || null,
       apiKey: apiKey ? encryptSecret(apiKey) : existing.apiKey,
       updatedAt: new Date(),
@@ -61,8 +75,13 @@ export async function PATCH(request: Request, { params }: Params) {
     .where(eq(openaiConfigs.id, configId))
     .returning();
 
+  const { apiKey: _apiKey, customModels: storedCustomModels, ...rest } = updated;
   return NextResponse.json({
-    data: { ...updated, apiKey: apiKey || "" },
+    data: {
+      ...rest,
+      apiKey: apiKey || "",
+      customModels: parseCustomModels(storedCustomModels),
+    },
   });
 }
 
@@ -87,5 +106,11 @@ export async function DELETE(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Config not found." }, { status: 404 });
   }
 
-  return NextResponse.json({ data: deleted });
+  const { customModels, ...rest } = deleted;
+  return NextResponse.json({
+    data: {
+      ...rest,
+      customModels: parseCustomModels(customModels),
+    },
+  });
 }

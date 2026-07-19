@@ -6,6 +6,20 @@ import { openaiConfigs } from "@/db/schema";
 import { getProviderModels } from "@/lib/ai-providers";
 import { getUserId } from "@/lib/auth";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import {
+  parseCustomModels,
+  rememberCustomModel,
+  serializeCustomModels,
+} from "@/lib/custom-models";
+
+function hydrateConfig(record: typeof openaiConfigs.$inferSelect) {
+  const { apiKey, customModels, ...rest } = record;
+  return {
+    ...rest,
+    apiKey: apiKey ? decryptSecret(apiKey) : "",
+    customModels: parseCustomModels(customModels),
+  };
+}
 
 export async function GET() {
   const userId = await getUserId();
@@ -19,11 +33,7 @@ export async function GET() {
     .where(eq(openaiConfigs.userId, userId))
     .orderBy(desc(openaiConfigs.updatedAt));
 
-  const hydrated = data.map(({ apiKey, ...rest }) => ({
-    ...rest,
-    apiKey: apiKey ? decryptSecret(apiKey) : "",
-  }));
-  return NextResponse.json({ data: hydrated });
+  return NextResponse.json({ data: data.map(hydrateConfig) });
 }
 
 export async function POST(request: Request) {
@@ -38,6 +48,9 @@ export async function POST(request: Request) {
   const provider = String(body?.provider || "openai").trim();
   const model = String(body?.model || getProviderModels(provider)[0]?.id || "gpt-4o-mini").trim();
   const baseUrl = String(body?.baseUrl || "").trim();
+  const customModels = serializeCustomModels(
+    rememberCustomModel(provider, body?.customModels, model)
+  );
 
   if (!name || !apiKey) {
     return NextResponse.json(
@@ -60,6 +73,7 @@ export async function POST(request: Request) {
       provider,
       apiKey: encryptSecret(apiKey),
       model,
+      customModels,
       baseUrl: baseUrl || null,
       isDefault: shouldBeDefault,
     })
@@ -76,6 +90,5 @@ export async function POST(request: Request) {
       .where(and(eq(openaiConfigs.id, record.id), eq(openaiConfigs.userId, userId)));
   }
 
-  const { apiKey: _apiKey, ...rest } = record;
-  return NextResponse.json({ data: rest });
+  return NextResponse.json({ data: hydrateConfig(record) });
 }

@@ -50,8 +50,8 @@ import {
 import {
   AI_PROVIDERS,
   getProviderBaseUrl,
-  getProviderModels,
 } from "@/lib/ai-providers";
+import { getSelectableModels } from "@/lib/custom-models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,6 +67,17 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 
 type AdminTab = "templates" | "prompts" | "github" | "openai" | "runs";
+
+const EMPTY_OPENAI_FORM = {
+  id: 0,
+  name: "",
+  provider: "openai",
+  apiKey: "",
+  model: "",
+  customModels: [] as string[],
+  baseUrl: "",
+  isDefault: false,
+};
 
 export function AdminPanel() {
   const { push } = useToast();
@@ -98,15 +109,7 @@ export function AdminPanel() {
     token: "",
     isDefault: false,
   });
-  const [openaiForm, setOpenaiForm] = useState({
-    id: 0,
-    name: "",
-    provider: "openai",
-    apiKey: "",
-    model: "",
-    baseUrl: "",
-    isDefault: false,
-  });
+  const [openaiForm, setOpenaiForm] = useState({ ...EMPTY_OPENAI_FORM });
   const [templateForm, setTemplateForm] = useState({
     id: 0,
     name: "",
@@ -131,7 +134,10 @@ export function AdminPanel() {
 
   const [showGithubToken, setShowGithubToken] = useState(false);
   const [showOpenAiKey, setShowOpenAiKey] = useState(false);
-  const openAiProviderModels = getProviderModels(openaiForm.provider);
+  const openAiProviderModels = getSelectableModels(
+    openaiForm.provider,
+    openaiForm.customModels
+  );
   const selectedOpenAiModelValue = openAiProviderModels.some(
     (item) => item.id === openaiForm.model
   )
@@ -235,7 +241,7 @@ export function AdminPanel() {
       });
     }
     setGithubForm({ id: 0, name: "", owner: "", repo: "", token: "", isDefault: false });
-    setOpenaiForm({ id: 0, name: "", provider: "openai", apiKey: "", model: "", baseUrl: "", isDefault: false });
+    setOpenaiForm({ ...EMPTY_OPENAI_FORM });
     setTemplateForm({ id: 0, name: "", content: "", isDefault: false });
     setPromptForm({ id: 0, name: "", content: "", isDefault: false });
     setShowTemplateEditorPreview(false);
@@ -255,7 +261,7 @@ export function AdminPanel() {
       setTemplates([]);
       setPrompts([]);
       setGithubForm({ id: 0, name: "", owner: "", repo: "", token: "", isDefault: false });
-      setOpenaiForm({ id: 0, name: "", provider: "openai", apiKey: "", model: "", baseUrl: "", isDefault: false });
+      setOpenaiForm({ ...EMPTY_OPENAI_FORM });
       setTemplateForm({ id: 0, name: "", content: "", isDefault: false });
       setPromptForm({ id: 0, name: "", content: "", isDefault: false });
       setShowTemplateEditorPreview(false);
@@ -384,6 +390,7 @@ export function AdminPanel() {
           name: openaiForm.name.trim(),
           provider: openaiForm.provider,
           model: openaiForm.model.trim(),
+          customModels: openaiForm.customModels,
           baseUrl: openaiForm.baseUrl.trim(),
           apiKey: openaiForm.apiKey.trim() || undefined,
         });
@@ -394,12 +401,13 @@ export function AdminPanel() {
           provider: openaiForm.provider,
           apiKey: openaiForm.apiKey.trim(),
           model: openaiForm.model.trim(),
+          customModels: openaiForm.customModels,
           baseUrl: openaiForm.baseUrl.trim(),
           isDefault: openaiForm.isDefault,
         });
         push({ title: "AI config created.", variant: "success" });
       }
-      setOpenaiForm({ id: 0, name: "", provider: "openai", apiKey: "", model: "", baseUrl: "", isDefault: false });
+      setOpenaiForm({ ...EMPTY_OPENAI_FORM });
       await loadUserData(selectedUserId);
     } catch (error) {
       push({
@@ -1200,6 +1208,7 @@ export function AdminPanel() {
                               provider: config.provider || "openai",
                               apiKey: config.apiKey,
                               model: config.model,
+                              customModels: config.customModels || [],
                               baseUrl: config.baseUrl || "",
                               isDefault: config.isDefault,
                             })
@@ -1236,7 +1245,10 @@ export function AdminPanel() {
                       value={openaiForm.provider}
                       onChange={(event) => {
                         const nextProvider = event.target.value;
-                        const nextModels = getProviderModels(nextProvider);
+                        const nextModels = getSelectableModels(
+                          nextProvider,
+                          openaiForm.customModels
+                        );
                         setOpenaiForm((prev) => ({
                           ...prev,
                           provider: nextProvider,
@@ -1264,7 +1276,8 @@ export function AdminPanel() {
                     >
                       {openAiProviderModels.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.label}{"thinking" in item && item.thinking ? " (thinking)" : ""}
+                          {item.custom ? `${item.label} (saved)` : item.label}
+                          {item.thinking ? " (thinking)" : ""}
                         </option>
                       ))}
                       <option value="__custom">Custom model ID</option>
@@ -1307,7 +1320,7 @@ export function AdminPanel() {
                     <Button
                       variant="secondary"
                       onClick={() =>
-                        setOpenaiForm({ id: 0, name: "", provider: "openai", apiKey: "", model: "", baseUrl: "", isDefault: false })
+                        setOpenaiForm({ ...EMPTY_OPENAI_FORM })
                       }
                     >
                       Cancel

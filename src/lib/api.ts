@@ -30,6 +30,7 @@ export type OpenAiConfigRecord = {
   provider: string;
   apiKey?: string;
   model: string;
+  customModels?: string[];
   baseUrl?: string | null;
   isDefault: boolean;
   updatedAt: string;
@@ -191,6 +192,7 @@ export async function createOpenAiConfig(payload: {
   provider: string;
   apiKey: string;
   model?: string;
+  customModels?: string[];
   baseUrl?: string;
   isDefault?: boolean;
 }) {
@@ -205,7 +207,14 @@ export async function createOpenAiConfig(payload: {
 
 export async function updateOpenAiConfig(
   id: number,
-  payload: { name: string; provider: string; apiKey: string; model?: string; baseUrl?: string }
+  payload: {
+    name: string;
+    provider: string;
+    apiKey: string;
+    model?: string;
+    customModels?: string[];
+    baseUrl?: string;
+  }
 ) {
   return handleJson<{ data: OpenAiConfigRecord }>(
     await fetch(`/api/openai-configs/${id}`, {

@@ -16,6 +16,10 @@ import {
   getProviderBaseUrl,
   getProviderModels,
 } from "@/lib/ai-providers";
+import {
+  getSelectableModels,
+  isUnknownModel,
+} from "@/lib/custom-models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -40,6 +44,7 @@ export function SettingsOpenAI() {
   const [isCustomModel, setIsCustomModel] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
+  const [customModels, setCustomModels] = useState<string[]>([]);
   const [showKey, setShowKey] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -53,7 +58,7 @@ export function SettingsOpenAI() {
   const [error, setError] = useState<string | null>(null);
   const [hasKey, setHasKey] = useState(false);
   const { push } = useToast();
-  const providerModels = getProviderModels(provider);
+  const providerModels = getSelectableModels(provider, customModels);
   const modelIsListed = providerModels.some((item) => item.id === model);
   const selectedModelValue = isCustomModel
     ? "__custom"
@@ -102,6 +107,7 @@ export function SettingsOpenAI() {
           provider,
           apiKey: apiKey.trim(),
           model: nextModel,
+          customModels,
           baseUrl: baseUrl.trim(),
         });
         push({ title: "AI profile updated.", variant: "success" });
@@ -111,6 +117,7 @@ export function SettingsOpenAI() {
           provider,
           apiKey: apiKey.trim(),
           model: nextModel,
+          customModels,
           baseUrl: baseUrl.trim(),
           isDefault,
         });
@@ -122,6 +129,7 @@ export function SettingsOpenAI() {
       setIsCustomModel(false);
       setApiKey("");
       setBaseUrl("");
+      setCustomModels([]);
       setIsDefault(false);
       setEditingId(null);
       setHasKey(false);
@@ -139,19 +147,22 @@ export function SettingsOpenAI() {
     setEditingId(config.id);
     setName(config.name);
     setProvider(config.provider || "openai");
-    const nextProviderModels = getProviderModels(config.provider);
+    const nextCustomModels = config.customModels || [];
+    setCustomModels(nextCustomModels);
+    const nextProviderModels = getSelectableModels(
+      config.provider,
+      nextCustomModels
+    );
     const nextModel = config.model || nextProviderModels[0]?.id || "";
     setModel(nextModel);
-    setIsCustomModel(
-      Boolean(nextModel) && !nextProviderModels.some((item) => item.id === nextModel)
-    );
+    setIsCustomModel(isUnknownModel(config.provider, nextCustomModels, nextModel));
     setApiKey(config.apiKey || "");
     setHasKey(Boolean(config.apiKey));
     setBaseUrl(config.baseUrl || "");
     setIsDefault(config.isDefault);
     setOriginalName(config.name);
     setOriginalProvider(config.provider || "openai");
-    setOriginalModel(config.model || getProviderModels(config.provider)[0]?.id || "");
+    setOriginalModel(config.model || nextProviderModels[0]?.id || "");
     setOriginalBaseUrl(config.baseUrl || "");
     setOriginalDefault(config.isDefault);
   };
@@ -165,6 +176,7 @@ export function SettingsOpenAI() {
     setApiKey("");
     setHasKey(false);
     setBaseUrl("");
+    setCustomModels([]);
     setIsDefault(false);
     setShowKey(false);
     setOriginalName("");
@@ -368,7 +380,7 @@ export function SettingsOpenAI() {
             value={provider}
             onChange={(event) => {
               const nextProvider = event.target.value;
-              const nextModels = getProviderModels(nextProvider);
+              const nextModels = getSelectableModels(nextProvider, customModels);
               setProvider(nextProvider);
               setModel(nextModels[0]?.id || "");
               setIsCustomModel(nextModels.length === 0);
@@ -395,7 +407,8 @@ export function SettingsOpenAI() {
               <option value="">Select model</option>
               {providerModels.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.label}{"thinking" in item && item.thinking ? " (thinking)" : ""}
+                  {item.custom ? `${item.label} (saved)` : item.label}
+                  {item.thinking ? " (thinking)" : ""}
                 </option>
               ))}
               <option value="__custom">Custom model ID</option>

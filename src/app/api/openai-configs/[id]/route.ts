@@ -5,11 +5,25 @@ import { db } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { getProviderModels } from "@/lib/ai-providers";
 import { getUserId } from "@/lib/auth";
-import { encryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import {
+  parseCustomModels,
+  rememberCustomModel,
+  serializeCustomModels,
+} from "@/lib/custom-models";
 
 type Params = {
   params: Promise<{ id: string }>;
 };
+
+function hydrateConfig(record: typeof openaiConfigs.$inferSelect) {
+  const { apiKey, customModels, ...rest } = record;
+  return {
+    ...rest,
+    apiKey: apiKey ? decryptSecret(apiKey) : "",
+    customModels: parseCustomModels(customModels),
+  };
+}
 
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
@@ -50,6 +64,14 @@ export async function PATCH(request: Request, { params }: Params) {
     body?.model || getProviderModels(provider)[0]?.id || existing.model || "gpt-4o-mini"
   ).trim();
 
+  const customModels = serializeCustomModels(
+    rememberCustomModel(
+      provider,
+      body?.customModels ?? existing.customModels,
+      model
+    )
+  );
+
   const [updated] = await db
     .update(openaiConfigs)
     .set({
@@ -57,14 +79,14 @@ export async function PATCH(request: Request, { params }: Params) {
       provider,
       apiKey: apiKey ? encryptSecret(apiKey) : existing.apiKey,
       model,
+      customModels,
       baseUrl: baseUrl || null,
       updatedAt: new Date(),
     })
     .where(and(eq(openaiConfigs.id, configId), eq(openaiConfigs.userId, userId)))
     .returning();
 
-  const { apiKey: _apiKey, ...rest } = updated;
-  return NextResponse.json({ data: rest });
+  return NextResponse.json({ data: hydrateConfig(updated) });
 }
 
 export async function DELETE(_request: Request, { params }: Params) {
@@ -88,6 +110,5 @@ export async function DELETE(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Config not found." }, { status: 404 });
   }
 
-  const { apiKey: _apiKey, ...rest } = deleted;
-  return NextResponse.json({ data: rest });
+  return NextResponse.json({ data: hydrateConfig(deleted) });
 }
