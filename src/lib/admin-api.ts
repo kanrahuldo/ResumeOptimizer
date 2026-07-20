@@ -24,6 +24,7 @@ type AdminOpenAiConfig = {
   provider: string;
   apiKey: string;
   model: string;
+  customModels?: string[];
   baseUrl?: string | null;
   isDefault: boolean;
   updatedAt: string;
@@ -151,7 +152,15 @@ export async function fetchAdminOpenAiConfigs(userId: string) {
 
 export async function createAdminOpenAiConfig(
   userId: string,
-  payload: { name: string; provider: string; apiKey: string; model: string; baseUrl?: string; isDefault?: boolean }
+  payload: {
+    name: string;
+    provider: string;
+    apiKey: string;
+    model: string;
+    customModels?: string[];
+    baseUrl?: string;
+    isDefault?: boolean;
+  }
 ) {
   return handleJson<{ data: AdminOpenAiConfig }>(
     await fetch(`/api/admin/users/${userId}/openai-configs`, {
@@ -164,7 +173,14 @@ export async function createAdminOpenAiConfig(
 
 export async function updateAdminOpenAiConfig(
   id: number,
-  payload: { name: string; provider: string; apiKey?: string; model: string; baseUrl?: string }
+  payload: {
+    name: string;
+    provider: string;
+    apiKey?: string;
+    model: string;
+    customModels?: string[];
+    baseUrl?: string;
+  }
 ) {
   return handleJson<{ data: AdminOpenAiConfig }>(
     await fetch(`/api/admin/openai-configs/${id}`, {

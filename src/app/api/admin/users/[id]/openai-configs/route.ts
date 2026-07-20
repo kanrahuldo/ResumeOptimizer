@@ -5,12 +5,31 @@ import { db } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import {
+  parseCustomModels,
+  rememberCustomModel,
+  serializeCustomModels,
+} from "@/lib/custom-models";
 
 type Params = {
   params: Promise<{ id: string }>;
 };
 
 export const runtime = "nodejs";
+
+function hydrateConfig(record: typeof openaiConfigs.$inferSelect, apiKeyOverride?: string) {
+  const { apiKey, customModels, ...rest } = record;
+  return {
+    ...rest,
+    apiKey:
+      apiKeyOverride !== undefined
+        ? apiKeyOverride
+        : apiKey
+        ? decryptSecret(apiKey)
+        : "",
+    customModels: parseCustomModels(customModels),
+  };
+}
 
 export async function GET(_request: Request, { params }: Params) {
   const guard = await requireAdmin();
@@ -27,11 +46,7 @@ export async function GET(_request: Request, { params }: Params) {
     .where(eq(openaiConfigs.userId, userId))
     .orderBy(desc(openaiConfigs.updatedAt));
 
-  const hydrated = data.map(({ apiKey, ...rest }) => ({
-    ...rest,
-    apiKey: apiKey ? decryptSecret(apiKey) : "",
-  }));
-  return NextResponse.json({ data: hydrated });
+  return NextResponse.json({ data: data.map((row) => hydrateConfig(row)) });
 }
 
 export async function POST(request: Request, { params }: Params) {
@@ -49,6 +64,9 @@ export async function POST(request: Request, { params }: Params) {
   const model = String(body?.model || "").trim();
   const provider = String(body?.provider || "openai").trim();
   const baseUrl = String(body?.baseUrl || "").trim();
+  const customModels = serializeCustomModels(
+    rememberCustomModel(provider, body?.customModels, model)
+  );
 
   if (!name || !apiKey || !model) {
     return NextResponse.json(
@@ -71,6 +89,7 @@ export async function POST(request: Request, { params }: Params) {
       provider,
       apiKey: encryptSecret(apiKey),
       model,
+      customModels,
       baseUrl: baseUrl || null,
       isDefault: shouldBeDefault,
     })
@@ -88,6 +107,6 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   return NextResponse.json({
-    data: { ...record, apiKey },
+    data: hydrateConfig(record, apiKey),
   });
 }

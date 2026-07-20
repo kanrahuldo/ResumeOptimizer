@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { getUserId } from "@/lib/auth";
+import { parseCustomModels } from "@/lib/custom-models";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -35,6 +36,11 @@ export async function PATCH(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Config not found." }, { status: 404 });
   }
 
-  const { apiKey: _apiKey, ...rest } = record;
-  return NextResponse.json({ data: rest });
+  const { apiKey: _apiKey, customModels, ...rest } = record;
+  return NextResponse.json({
+    data: {
+      ...rest,
+      customModels: parseCustomModels(customModels),
+    },
+  });
 }

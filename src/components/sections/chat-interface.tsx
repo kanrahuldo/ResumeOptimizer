@@ -16,8 +16,12 @@ import {
 } from "@/lib/api";
 import {
   getProviderLabel,
-  getProviderModels,
 } from "@/lib/ai-providers";
+import {
+  getSelectableModels,
+  isUnknownModel,
+  rememberCustomModel,
+} from "@/lib/custom-models";
 import { useToast } from "@/components/ui/toast";
 
 type ChatMessage = {
@@ -110,12 +114,15 @@ function storedComposerHeight(value: unknown) {
 
 function getDefaultModelForProfile(config?: OpenAiConfigRecord) {
   if (!config) return "";
-  return config.model || getProviderModels(config.provider)[0]?.id || "";
+  return (
+    config.model ||
+    getSelectableModels(config.provider, config.customModels)[0]?.id ||
+    ""
+  );
 }
 
 function isCustomProfileModel(config: OpenAiConfigRecord, modelId: string) {
-  if (!modelId) return false;
-  return !getProviderModels(config.provider).some((item) => item.id === modelId);
+  return isUnknownModel(config.provider, config.customModels, modelId);
 }
 
 async function readGenerateResponse(response: Response): Promise<GenerateResponse> {
@@ -378,7 +385,13 @@ export function ChatInterface() {
     [aiConfigs, aiConfigId]
   );
   const selectedProviderModels = useMemo(
-    () => selectedAiConfig ? getProviderModels(selectedAiConfig.provider) : [],
+    () =>
+      selectedAiConfig
+        ? getSelectableModels(
+            selectedAiConfig.provider,
+            selectedAiConfig.customModels
+          )
+        : [],
     [selectedAiConfig]
   );
   const selectedModelValue = isCustomModel
@@ -440,6 +453,30 @@ export function ChatInterface() {
     setIsBusy(true);
     if (!overrideText) {
       setJobDescription("");
+    }
+
+    if (selectedAiConfig) {
+      const nextCustomModels = rememberCustomModel(
+        selectedAiConfig.provider,
+        selectedAiConfig.customModels,
+        model.trim()
+      );
+      setAiConfigs((prev) =>
+        prev.map((config) =>
+          config.id === selectedAiConfig.id
+            ? { ...config, customModels: nextCustomModels }
+            : config
+        )
+      );
+      if (
+        !isUnknownModel(
+          selectedAiConfig.provider,
+          nextCustomModels,
+          model.trim()
+        )
+      ) {
+        setIsCustomModel(false);
+      }
     }
 
     const controller = new AbortController();
@@ -717,7 +754,8 @@ export function ChatInterface() {
                     <option value="">Select model</option>
                     {selectedProviderModels.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.label}{"thinking" in item && item.thinking ? " (thinking)" : ""}
+                        {item.custom ? `${item.label} (saved)` : item.label}
+                        {item.thinking ? " (thinking)" : ""}
                       </option>
                     ))}
                     <option value="__custom">Custom model ID</option>

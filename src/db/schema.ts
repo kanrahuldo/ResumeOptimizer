@@ -92,6 +92,7 @@ export const openaiConfigs = pgTable("openai_configs", {
   provider: text("provider").notNull().default("openai"),
   apiKey: text("api_key").notNull(),
   model: text("model").notNull(),
+  customModels: text("custom_models").notNull().default("[]"),
   baseUrl: text("base_url"),
   isDefault: boolean("is_default").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })

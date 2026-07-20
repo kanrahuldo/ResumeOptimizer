@@ -3,6 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
+import {
+  rememberCustomModel,
+  serializeCustomModels,
+} from "@/lib/custom-models";
 
 export type ResolvedAiConfig = {
   apiKey: string;
@@ -108,4 +112,50 @@ export function getScreeningModel(override?: string) {
     process.env.AI_SCREENING_MODEL ||
     "gpt-4.1-mini"
   );
+}
+
+/** Persist a newly used custom model ID on an AI profile (no duplicates). */
+export async function persistCustomModelForConfig(options: {
+  userId: string;
+  configId: number;
+  model: string;
+}) {
+  const model = String(options.model || "").trim();
+  if (!model) return;
+
+  const [config] = await db
+    .select()
+    .from(openaiConfigs)
+    .where(
+      and(
+        eq(openaiConfigs.id, options.configId),
+        eq(openaiConfigs.userId, options.userId)
+      )
+    )
+    .limit(1);
+
+  if (!config) return;
+
+  const nextCustomModels = rememberCustomModel(
+    config.provider,
+    config.customModels,
+    model
+  );
+  const serialized = serializeCustomModels(nextCustomModels);
+  if (serialized === (config.customModels || "[]")) {
+    return;
+  }
+
+  await db
+    .update(openaiConfigs)
+    .set({
+      customModels: serialized,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(openaiConfigs.id, options.configId),
+        eq(openaiConfigs.userId, options.userId)
+      )
+    );
 }

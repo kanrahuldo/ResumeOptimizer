@@ -2,7 +2,10 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { githubConfigs, prompts, runs, users } from "@/db/schema";
-import { resolveAiConfig } from "@/lib/ai-config";
+import {
+  persistCustomModelForConfig,
+  resolveAiConfig,
+} from "@/lib/ai-config";
 import {
   formatAiProviderError,
   generateText,
@@ -98,6 +101,15 @@ export async function generateResumeRun(
 
   if (!aiConfig) {
     throw new Error("AI provider API key not configured.");
+  }
+
+  const configIdForCustomModels = input.aiConfigId ?? aiConfig.configId;
+  if (configIdForCustomModels && input.model) {
+    await persistCustomModelForConfig({
+      userId: input.userId,
+      configId: configIdForCustomModels,
+      model: input.model,
+    });
   }
 
   const promptInput = {
