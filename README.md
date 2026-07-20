@@ -95,7 +95,7 @@ npm run dev
 - New accounts seed a default template and prompt from `src/seed/`.
 - GitHub/AI provider profiles are per-user and encrypted at rest.
 - Built-in provider choices include OpenAI, OpenRouter, Groq, Together AI,
-  DeepSeek, xAI, Gemini, Claude, and custom OpenAI-compatible APIs.
+  DeepSeek, xAI, Gemini, Claude, Kimi (Moonshot), and custom OpenAI-compatible APIs.
 
 ---
 

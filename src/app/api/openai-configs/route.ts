@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 
-import { db } from "@/db";
+import { db, ensureSchemaReady } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { getProviderModels } from "@/lib/ai-providers";
 import { getUserId } from "@/lib/auth";
@@ -27,6 +27,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  await ensureSchemaReady();
+
   const data = await db
     .select()
     .from(openaiConfigs)
@@ -41,6 +43,8 @@ export async function POST(request: Request) {
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
+
+  await ensureSchemaReady();
 
   const body = await request.json();
   const name = String(body?.name || "").trim();
