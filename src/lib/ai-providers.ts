@@ -72,6 +72,9 @@ export const AI_PROVIDERS = [
       { id: "anthropic/claude-sonnet-4.6", label: "Claude Sonnet 4.6" },
       { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash" },
       { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+      { id: "moonshotai/kimi-k3", label: "Kimi K3" },
+      { id: "moonshotai/kimi-k2.7-code", label: "Kimi K2.7 Code" },
+      { id: "moonshotai/kimi-k2.6", label: "Kimi K2.6" },
     ],
   },
   {
@@ -109,6 +112,18 @@ export const AI_PROVIDERS = [
     models: [
       { id: "grok-4", label: "Grok 4", thinking: true },
       { id: "grok-3-mini", label: "Grok 3 Mini" },
+    ],
+  },
+  {
+    id: "kimi",
+    label: "Kimi (Moonshot)",
+    baseUrl: "https://api.moonshot.ai/v1",
+    models: [
+      { id: "kimi-k3", label: "Kimi K3", thinking: true },
+      { id: "kimi-k2.7-code", label: "Kimi K2.7 Code", thinking: true },
+      { id: "kimi-k2.7-code-highspeed", label: "Kimi K2.7 Code Highspeed" },
+      { id: "kimi-k2.6", label: "Kimi K2.6", thinking: true },
+      { id: "kimi-k2.5", label: "Kimi K2.5", thinking: true },
     ],
   },
   { id: "custom", label: "Custom compatible API", baseUrl: "", models: [] },

@@ -45,7 +45,7 @@ export async function resolveAiConfig(
     }
   }
 
-  let [profile] = selectedConfig
+  const [profile] = selectedConfig
     ? [selectedConfig]
     : await db
         .select()
@@ -57,25 +57,6 @@ export async function resolveAiConfig(
           )
         )
         .limit(1);
-
-  if (
-    requestedModel.toLowerCase().startsWith("gpt-") &&
-    profile?.provider !== "openai"
-  ) {
-    const [openAiProfile] = await db
-      .select()
-      .from(openaiConfigs)
-      .where(
-        and(
-          eq(openaiConfigs.provider, "openai"),
-          eq(openaiConfigs.userId, input.userId)
-        )
-      )
-      .limit(1);
-    if (openAiProfile) {
-      profile = openAiProfile;
-    }
-  }
 
   const apiKey = profile?.apiKey
     ? decryptSecret(profile.apiKey)
@@ -92,9 +73,7 @@ export async function resolveAiConfig(
     process.env.AI_MODEL ||
     process.env.OPENAI_MODEL ||
     "gpt-4o-mini";
-  const provider = requestedModel.toLowerCase().startsWith("gpt-")
-    ? "openai"
-    : profile?.provider || process.env.AI_PROVIDER || "openai";
+  const provider = profile?.provider || process.env.AI_PROVIDER || "openai";
   const baseUrl = profile?.baseUrl || process.env.AI_BASE_URL;
 
   return {

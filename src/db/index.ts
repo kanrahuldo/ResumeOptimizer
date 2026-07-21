@@ -10,3 +10,23 @@ if (!connectionString) {
 const pool = new Pool({ connectionString });
 
 export const db = drizzle(pool);
+
+let schemaReady: Promise<void> | null = null;
+
+/** Apply lightweight idempotent schema patches (safe on every cold start). */
+export function ensureSchemaReady() {
+  if (!schemaReady) {
+    schemaReady = pool
+      .query(`
+        ALTER TABLE openai_configs
+        ADD COLUMN IF NOT EXISTS custom_models text DEFAULT '[]' NOT NULL
+      `)
+      .then(() => undefined)
+      .catch((error) => {
+        console.error("Schema patch failed:", error);
+      });
+  }
+  return schemaReady;
+}
+
+void ensureSchemaReady();

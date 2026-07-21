@@ -219,6 +219,7 @@ export function ChatInterface() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
+  const previousAiConfigIdRef = useRef<number | undefined>(undefined);
   const { push } = useToast();
   const storageKey = "resume-optimizer-chat";
   const [jobDescription, setJobDescription] = useState("");
@@ -398,18 +399,28 @@ export function ChatInterface() {
     ? "__custom"
     : selectedProviderModels.some((item) => item.id === model)
     ? model
+    : model
+    ? "__custom"
     : "";
 
   useEffect(() => {
     if (!selectedAiConfig) {
-      setModel("");
-      setIsCustomModel(false);
+      if (!aiConfigId) {
+        setModel("");
+        setIsCustomModel(false);
+      }
       return;
     }
-    const defaultModel = getDefaultModelForProfile(selectedAiConfig);
-    setModel(defaultModel);
-    setIsCustomModel(isCustomProfileModel(selectedAiConfig, defaultModel));
-  }, [selectedAiConfig]);
+
+    const previousId = previousAiConfigIdRef.current;
+    previousAiConfigIdRef.current = aiConfigId;
+
+    if (previousId !== undefined && previousId !== aiConfigId) {
+      const defaultModel = getDefaultModelForProfile(selectedAiConfig);
+      setModel(defaultModel);
+      setIsCustomModel(isCustomProfileModel(selectedAiConfig, defaultModel));
+    }
+  }, [aiConfigId, selectedAiConfig]);
 
   const helperText = useMemo(() => {
     if (!templates.length || !prompts.length) {

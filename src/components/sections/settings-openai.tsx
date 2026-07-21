@@ -380,8 +380,9 @@ export function SettingsOpenAI() {
             value={provider}
             onChange={(event) => {
               const nextProvider = event.target.value;
-              const nextModels = getSelectableModels(nextProvider, customModels);
+              const nextModels = getSelectableModels(nextProvider, []);
               setProvider(nextProvider);
+              setCustomModels([]);
               setModel(nextModels[0]?.id || "");
               setIsCustomModel(nextModels.length === 0);
               setBaseUrl(getProviderBaseUrl(nextProvider, "") || "");

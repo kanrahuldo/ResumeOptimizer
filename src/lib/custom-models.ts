@@ -12,7 +12,7 @@ export function parseCustomModels(raw: string | string[] | null | undefined): st
     return dedupeModels(raw);
   }
 
-  if (!raw || !String(raw).trim()) {
+  if (raw == null || !String(raw).trim()) {
     return [];
   }
 
@@ -45,6 +45,10 @@ function dedupeModels(models: unknown[]): string[] {
   return result;
 }
 
+function getBuiltInModelIds(provider: string | null | undefined): Set<string> {
+  return new Set<string>(getProviderModels(provider).map((item) => item.id));
+}
+
 /** Keep only models that are not already in the built-in provider list. */
 export function rememberCustomModel(
   provider: string | null | undefined,
@@ -52,24 +56,20 @@ export function rememberCustomModel(
   modelId: string
 ): string[] {
   const model = String(modelId || "").trim();
-  const current = parseCustomModels(existingCustomModels);
+  const builtInIds = getBuiltInModelIds(provider);
+  const current = parseCustomModels(existingCustomModels).filter(
+    (id) => !builtInIds.has(id)
+  );
 
-  if (!model) {
+  if (!model || builtInIds.has(model)) {
     return current;
   }
 
-  const builtInIds = new Set<string>(
-    getProviderModels(provider).map((item) => item.id)
-  );
-  if (builtInIds.has(model)) {
-    return current.filter((id) => !builtInIds.has(id));
-  }
-
   if (current.includes(model)) {
-    return current.filter((id) => !builtInIds.has(id));
+    return current;
   }
 
-  return [...current.filter((id) => !builtInIds.has(id)), model];
+  return [...current, model];
 }
 
 export function getSelectableModels(

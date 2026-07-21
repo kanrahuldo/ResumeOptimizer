@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 
-import { db } from "@/db";
+import { db, ensureSchemaReady } from "@/db";
 import { openaiConfigs } from "@/db/schema";
 import { getProviderModels } from "@/lib/ai-providers";
 import { getUserId } from "@/lib/auth";
@@ -36,6 +36,8 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
+
+  await ensureSchemaReady();
 
   const body = await request.json();
   const name = String(body?.name || "").trim();

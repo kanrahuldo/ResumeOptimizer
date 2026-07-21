@@ -1245,13 +1245,11 @@ export function AdminPanel() {
                       value={openaiForm.provider}
                       onChange={(event) => {
                         const nextProvider = event.target.value;
-                        const nextModels = getSelectableModels(
-                          nextProvider,
-                          openaiForm.customModels
-                        );
+                        const nextModels = getSelectableModels(nextProvider, []);
                         setOpenaiForm((prev) => ({
                           ...prev,
                           provider: nextProvider,
+                          customModels: [],
                           baseUrl: getProviderBaseUrl(nextProvider, "") || "",
                           model: nextModels[0]?.id || "",
                         }));
