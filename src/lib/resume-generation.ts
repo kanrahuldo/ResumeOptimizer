@@ -217,6 +217,9 @@ export function getGenerationErrorMessage(error: unknown) {
   if (isAiProviderOverloadError(detail)) {
     return detail;
   }
+  if (/token budget on reasoning|Kimi used the entire/i.test(detail)) {
+    return detail;
+  }
   return "Generation failed.";
 }
 

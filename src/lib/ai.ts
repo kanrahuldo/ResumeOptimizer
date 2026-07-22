@@ -11,7 +11,9 @@ import {
 // Leave headroom for DB/GitHub work on Vercel Hobby (300s function cap).
 const DEFAULT_TIMEOUT_MS = 240_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
-const KIMI_DEFAULT_MAX_OUTPUT_TOKENS = 6144;
+// Kimi thinking tokens count against the completion budget. Resume prompts are
+// large, so keep plenty of room for reasoning + full LaTeX content.
+const KIMI_DEFAULT_MAX_OUTPUT_TOKENS = 32768;
 const ANTHROPIC_OVERLOAD_MAX_ATTEMPTS = 3;
 
 export function isAnthropicPromptCacheEnabled() {
@@ -95,14 +97,43 @@ function buildKimiExtraParams(provider: string | null | undefined, model: string
   }
 
   const modelId = getModelId(model);
-  const extra: Record<string, string> = {};
+  const extra: Record<string, unknown> = {};
 
   if (modelId.startsWith("kimi-k3")) {
+    // K3 always thinks; default API effort is "max" which routinely exceeds
+    // Vercel Hobby's 300s function limit on full resume prompts.
     extra.reasoning_effort =
       String(process.env.KIMI_REASONING_EFFORT || "low").trim() || "low";
   }
 
+  // K2.5 / K2.6 support disabling thinking. K2.7 Code requires thinking when set.
+  if (
+    modelId.startsWith("kimi-k2.5") ||
+    modelId.startsWith("kimi-k2.6")
+  ) {
+    extra.thinking = { type: "disabled" };
+  }
+
   return extra;
+}
+
+function extractOpenAiCompatibleText(
+  message: OpenAI.Chat.Completions.ChatCompletionMessage | undefined
+) {
+  const content = message?.content;
+  if (typeof content === "string" && content.trim()) {
+    return content;
+  }
+
+  const reasoning = (message as { reasoning_content?: string } | undefined)
+    ?.reasoning_content;
+  if (typeof reasoning === "string" && reasoning.trim() && !content) {
+    throw new Error(
+      "Kimi used the entire token budget on reasoning and returned no resume content. Retry with kimi-k2.7-code-highspeed, or raise AI_MAX_OUTPUT_TOKENS."
+    );
+  }
+
+  return typeof content === "string" ? content : "";
 }
 
 function timeoutSignal() {
@@ -275,7 +306,10 @@ async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
   };
 
   try {
-    const response = usesMaxCompletionTokens(options.model)
+    const useMaxCompletionTokens =
+      usesMaxCompletionTokens(options.model) ||
+      normalizeAiProvider(options.provider) === "kimi";
+    const response = useMaxCompletionTokens
       ? await client.chat.completions.create({
           ...baseParams,
           max_completion_tokens: limit,
@@ -285,7 +319,7 @@ async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
           max_tokens: limit,
         } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
 
-    return response.choices[0]?.message?.content ?? "";
+    return extractOpenAiCompatibleText(response.choices[0]?.message);
   } catch (error) {
     normalizeAiRequestError(error);
     return "";
