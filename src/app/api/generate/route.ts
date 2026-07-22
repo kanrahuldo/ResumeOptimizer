@@ -10,7 +10,7 @@ import {
 } from "@/lib/resume-generation";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 export async function POST(request: Request) {
   try {

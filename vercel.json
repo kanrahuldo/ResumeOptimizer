@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "fluid": true
+  "fluid": true,
+  "functions": {
+    "src/app/api/generate/route.ts": {
+      "maxDuration": 800
+    },
+    "src/app/api/openai/test/route.ts": {
+      "maxDuration": 60
+    }
+  }
 }

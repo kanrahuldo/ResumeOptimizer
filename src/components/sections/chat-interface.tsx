@@ -47,7 +47,7 @@ const defaultWelcome: ChatMessage = {
     "Paste a job description to generate a tailored LaTeX resume. I will return an Overleaf link when it is ready.",
 };
 
-const GENERATE_TIMEOUT_MS = 305_000;
+const GENERATE_TIMEOUT_MS = 810_000;
 const MAX_STORED_MESSAGES = 20;
 const MAX_STORED_MESSAGE_CHARS = 12_000;
 

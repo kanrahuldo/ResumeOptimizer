@@ -53,7 +53,9 @@ Set these env vars:
 - `AI_MODEL` (optional neutral alias for non-OpenAI default providers)
 - `AI_PROVIDER` (optional, defaults to `openai`)
 - `AI_BASE_URL` (optional, for OpenAI-compatible providers)
-- `AI_REQUEST_TIMEOUT_MS` (optional, defaults to 295000; keep at or below your host function limit)
+- `AI_REQUEST_TIMEOUT_MS` (optional, defaults to 280000; keep below your host function limit)
+- `AI_MAX_OUTPUT_TOKENS` (optional, defaults to 8192 for resume generation)
+- `KIMI_REASONING_EFFORT` (optional, defaults to `low` for Kimi K3; use `high` or `max` for quality over speed)
 - `AI_PROMPT_CACHE` (optional, defaults to off; set to `true` for Anthropic prompt caching when batching multiple resumes with the same template/prompt within a few minutes)
 - `AI_PROMPT_CACHE_TTL` (optional; set to `1h` for a longer cache window when `AI_PROMPT_CACHE=true`. Default is Anthropic's 5-minute TTL)
 
@@ -74,7 +76,9 @@ ENCRYPTION_KEY=base64_32_byte_key
 OPENAI_API_KEY=your_openai_key
 OPENAI_MODEL=gpt-4o-mini
 AI_PROVIDER=openai
-AI_REQUEST_TIMEOUT_MS=295000
+AI_REQUEST_TIMEOUT_MS=280000
+AI_MAX_OUTPUT_TOKENS=8192
+KIMI_REASONING_EFFORT=low
 # AI_BASE_URL=https://openrouter.ai/api/v1
 ```
 

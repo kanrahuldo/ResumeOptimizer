@@ -1,13 +1,15 @@
 import OpenAI from "openai";
 
 import {
+  getModelId,
   getProviderBaseUrl,
   isOpenAiCompatibleProvider,
   normalizeAiProvider,
   usesMaxCompletionTokens,
 } from "@/lib/ai-providers";
 
-const DEFAULT_TIMEOUT_MS = 295_000;
+const DEFAULT_TIMEOUT_MS = 280_000;
+const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 const ANTHROPIC_OVERLOAD_MAX_ATTEMPTS = 3;
 
 export function isAnthropicPromptCacheEnabled() {
@@ -62,6 +64,32 @@ function getAnthropicCacheControl() {
 function getTimeoutMs() {
   const parsed = Number(process.env.AI_REQUEST_TIMEOUT_MS);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
+}
+
+export function getMaxOutputTokens(override?: number) {
+  if (override != null && Number.isFinite(override) && override > 0) {
+    return override;
+  }
+  const parsed = Number(process.env.AI_MAX_OUTPUT_TOKENS);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_MAX_OUTPUT_TOKENS;
+}
+
+function buildKimiExtraParams(provider: string | null | undefined, model: string) {
+  if (normalizeAiProvider(provider) !== "kimi") {
+    return {};
+  }
+
+  const modelId = getModelId(model);
+  const extra: Record<string, string> = {};
+
+  if (modelId.startsWith("kimi-k3")) {
+    extra.reasoning_effort =
+      String(process.env.KIMI_REASONING_EFFORT || "low").trim() || "low";
+  }
+
+  return extra;
 }
 
 function timeoutSignal() {
@@ -225,12 +253,13 @@ async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "user", content: options.prompt },
   ];
-  const baseParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming =
-    {
-      model: options.model,
-      messages,
-      ...(options.json ? { response_format: { type: "json_object" as const } } : {}),
-    };
+  const kimiExtra = buildKimiExtraParams(options.provider, options.model);
+  const baseParams = {
+    model: options.model,
+    messages,
+    ...(options.json ? { response_format: { type: "json_object" as const } } : {}),
+    ...kimiExtra,
+  };
 
   try {
     const response = usesMaxCompletionTokens(options.model)
@@ -241,7 +270,7 @@ async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
       : await client.chat.completions.create({
           ...baseParams,
           max_tokens: limit,
-        });
+        } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
 
     return response.choices[0]?.message?.content ?? "";
   } catch (error) {

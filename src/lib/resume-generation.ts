@@ -9,6 +9,7 @@ import {
 import {
   formatAiProviderError,
   generateText,
+  getMaxOutputTokens,
   isAiProviderOverloadError,
   isAnthropicPromptCacheEnabled,
 } from "@/lib/ai";
@@ -104,13 +105,6 @@ export async function generateResumeRun(
   }
 
   const configIdForCustomModels = input.aiConfigId ?? aiConfig.configId;
-  if (configIdForCustomModels && input.model) {
-    await persistCustomModelForConfig({
-      userId: input.userId,
-      configId: configIdForCustomModels,
-      model: input.model,
-    });
-  }
 
   const promptInput = {
     jobDescription: input.jobDescription,
@@ -140,8 +134,16 @@ export async function generateResumeRun(
     baseUrl: aiConfig.baseUrl,
     prompt: promptText,
     promptParts,
-    maxTokens: 12000,
+    maxTokens: getMaxOutputTokens(),
   });
+
+  if (configIdForCustomModels && input.model) {
+    await persistCustomModelForConfig({
+      userId: input.userId,
+      configId: configIdForCustomModels,
+      model: input.model,
+    });
+  }
 
   const validation = validateLatexOutput(latex);
   if (!validation.valid) {
@@ -193,10 +195,11 @@ export async function generateResumeRun(
 }
 
 export function isGenerationTimeout(error: unknown) {
-  const message = error instanceof Error ? error.message : "";
+  const message = error instanceof Error ? error.message : String(error);
   return (
     error instanceof Error &&
-    (error.name === "AbortError" || /timeout|timed out|aborted/i.test(message))
+    (error.name === "AbortError" ||
+      /timeout|timed out|aborted|FUNCTION_INVOCATION_TIMEOUT/i.test(message))
   );
 }
 
