@@ -13,7 +13,7 @@ const DEFAULT_TIMEOUT_MS = 240_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 // Kimi thinking tokens count against the completion budget. Resume prompts are
 // large, so keep plenty of room for reasoning + full LaTeX content.
-const KIMI_DEFAULT_MAX_OUTPUT_TOKENS = 32768;
+const KIMI_DEFAULT_MAX_OUTPUT_TOKENS = 65536;
 const ANTHROPIC_OVERLOAD_MAX_ATTEMPTS = 3;
 
 export function isAnthropicPromptCacheEnabled() {
@@ -129,7 +129,11 @@ function buildKimiExtraParams(provider: string | null | undefined, model: string
 }
 
 function extractOpenAiCompatibleText(
-  message: OpenAI.Chat.Completions.ChatCompletionMessage | undefined
+  message:
+    | OpenAI.Chat.Completions.ChatCompletionMessage
+    | { content?: string | null; reasoning_content?: string }
+    | undefined,
+  maxCompletionTokens?: number
 ) {
   const content = message?.content;
   if (typeof content === "string" && content.trim()) {
@@ -139,8 +143,10 @@ function extractOpenAiCompatibleText(
   const reasoning = (message as { reasoning_content?: string } | undefined)
     ?.reasoning_content;
   if (typeof reasoning === "string" && reasoning.trim() && !content) {
+    const budget =
+      maxCompletionTokens != null ? ` (budget ${maxCompletionTokens})` : "";
     throw new Error(
-      "Kimi used the entire token budget on reasoning and returned no resume content. Retry with kimi-k2.7-code-highspeed, or raise AI_MAX_OUTPUT_TOKENS."
+      `Kimi used the entire token budget on reasoning and returned no resume content${budget}. Try kimi-k2.7-code-highspeed, or set KIMI_MAX_OUTPUT_TOKENS=65536+ in Vercel.`
     );
   }
 
@@ -302,25 +308,65 @@ async function generateWithAnthropic(options: GenerateTextOptions) {
   throw new Error(formatAiProviderError(lastBody));
 }
 
+async function generateWithKimi(options: GenerateTextOptions) {
+  const baseUrl =
+    getProviderBaseUrl(options.provider, options.baseUrl)?.replace(/\/$/, "") ||
+    "https://api.moonshot.ai/v1";
+  const limit = options.maxTokens || KIMI_DEFAULT_MAX_OUTPUT_TOKENS;
+  const body = {
+    model: options.model,
+    messages: [{ role: "user", content: options.prompt }],
+    max_completion_tokens: limit,
+    ...(options.json ? { response_format: { type: "json_object" } } : {}),
+    ...buildKimiExtraParams(options.provider, options.model),
+  };
+
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${options.apiKey}`,
+    },
+    signal: timeoutSignal(),
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(formatAiProviderError(await response.text()));
+  }
+
+  const payload = (await response.json()) as {
+    choices?: Array<{
+      message?: { content?: string | null; reasoning_content?: string };
+    }>;
+  };
+
+  return extractOpenAiCompatibleText(payload.choices?.[0]?.message, limit);
+}
+
 async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
+  if (normalizeAiProvider(options.provider) === "kimi") {
+    try {
+      return await generateWithKimi(options);
+    } catch (error) {
+      normalizeAiRequestError(error);
+      return "";
+    }
+  }
+
   const client = createAiClient(options);
   const limit = options.maxTokens;
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     { role: "user", content: options.prompt },
   ];
-  const kimiExtra = buildKimiExtraParams(options.provider, options.model);
   const baseParams = {
     model: options.model,
     messages,
     ...(options.json ? { response_format: { type: "json_object" as const } } : {}),
-    ...kimiExtra,
   };
 
   try {
-    const useMaxCompletionTokens =
-      usesMaxCompletionTokens(options.model) ||
-      normalizeAiProvider(options.provider) === "kimi";
-    const response = useMaxCompletionTokens
+    const response = usesMaxCompletionTokens(options.model)
       ? await client.chat.completions.create({
           ...baseParams,
           max_completion_tokens: limit,
@@ -330,7 +376,7 @@ async function generateWithOpenAiCompatible(options: GenerateTextOptions) {
           max_tokens: limit,
         } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
 
-    return extractOpenAiCompatibleText(response.choices[0]?.message);
+    return extractOpenAiCompatibleText(response.choices[0]?.message, limit);
   } catch (error) {
     normalizeAiRequestError(error);
     return "";
