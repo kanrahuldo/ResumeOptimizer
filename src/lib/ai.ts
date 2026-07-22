@@ -80,12 +80,23 @@ export function getMaxOutputTokens(options?: {
   }
 
   const parsed = Number(process.env.AI_MAX_OUTPUT_TOKENS);
-  if (Number.isFinite(parsed) && parsed > 0) {
-    return parsed;
-  }
+  const hasGlobal = Number.isFinite(parsed) && parsed > 0;
 
   if (normalizeAiProvider(options?.provider) === "kimi") {
+    const kimiParsed = Number(process.env.KIMI_MAX_OUTPUT_TOKENS);
+    if (Number.isFinite(kimiParsed) && kimiParsed > 0) {
+      return kimiParsed;
+    }
+    // Thinking tokens share the completion budget. A low global
+    // AI_MAX_OUTPUT_TOKENS (e.g. 6144/8192) returns empty resumes.
+    if (hasGlobal && parsed >= KIMI_DEFAULT_MAX_OUTPUT_TOKENS) {
+      return parsed;
+    }
     return KIMI_DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+
+  if (hasGlobal) {
+    return parsed;
   }
 
   return DEFAULT_MAX_OUTPUT_TOKENS;
