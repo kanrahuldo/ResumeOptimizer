@@ -10,7 +10,8 @@ import {
 } from "@/lib/resume-generation";
 
 export const runtime = "nodejs";
-export const maxDuration = 800;
+// Vercel Hobby max is 300s; values above that fail the entire deployment.
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {

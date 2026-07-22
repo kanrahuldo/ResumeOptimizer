@@ -3,7 +3,7 @@
   "fluid": true,
   "functions": {
     "src/app/api/generate/route.ts": {
-      "maxDuration": 800
+      "maxDuration": 300
     },
     "src/app/api/openai/test/route.ts": {
       "maxDuration": 60
