@@ -134,7 +134,7 @@ export async function generateResumeRun(
     baseUrl: aiConfig.baseUrl,
     prompt: promptText,
     promptParts,
-    maxTokens: getMaxOutputTokens(),
+    maxTokens: getMaxOutputTokens({ provider: aiConfig.provider }),
   });
 
   if (configIdForCustomModels && input.model) {

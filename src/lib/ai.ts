@@ -8,8 +8,10 @@ import {
   usesMaxCompletionTokens,
 } from "@/lib/ai-providers";
 
-const DEFAULT_TIMEOUT_MS = 280_000;
+// Leave headroom for DB/GitHub work on Vercel Hobby (300s function cap).
+const DEFAULT_TIMEOUT_MS = 240_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
+const KIMI_DEFAULT_MAX_OUTPUT_TOKENS = 6144;
 const ANTHROPIC_OVERLOAD_MAX_ATTEMPTS = 3;
 
 export function isAnthropicPromptCacheEnabled() {
@@ -66,14 +68,25 @@ function getTimeoutMs() {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
 }
 
-export function getMaxOutputTokens(override?: number) {
+export function getMaxOutputTokens(options?: {
+  override?: number;
+  provider?: string | null;
+}) {
+  const override = options?.override;
   if (override != null && Number.isFinite(override) && override > 0) {
     return override;
   }
+
   const parsed = Number(process.env.AI_MAX_OUTPUT_TOKENS);
-  return Number.isFinite(parsed) && parsed > 0
-    ? parsed
-    : DEFAULT_MAX_OUTPUT_TOKENS;
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return parsed;
+  }
+
+  if (normalizeAiProvider(options?.provider) === "kimi") {
+    return KIMI_DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+
+  return DEFAULT_MAX_OUTPUT_TOKENS;
 }
 
 function buildKimiExtraParams(provider: string | null | undefined, model: string) {
