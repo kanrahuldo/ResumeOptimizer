@@ -152,12 +152,16 @@ export async function getRunLatexForPreview(params: {
       id: runs.id,
       userId: runs.userId,
       outputUrl: runs.outputUrl,
+      latex: runs.latex,
     })
     .from(runs)
     .where(where)
     .limit(1);
 
   if (!run) return { found: false as const };
+  if (run.latex) {
+    return { found: true as const, latex: run.latex, outputUrl: run.outputUrl };
+  }
   if (!run.outputUrl) return { found: true as const, latex: null, outputUrl: run.outputUrl };
 
   const latex = await fetchLatexFromGitHub(run.outputUrl, run.userId);
